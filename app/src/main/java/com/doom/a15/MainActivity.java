@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.speech.RecognizerIntent;
@@ -77,7 +78,7 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("A15 EDITION   //   TACTICAL INTERFACE");
+        sub.setText("DOOM OS  //  TACTICAL HOME");
         sub.setTextColor(Color.LTGRAY);
         sub.setTextSize(10);
         sub.setLetterSpacing(0.16f);
@@ -88,6 +89,11 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1,dp(245));
         mp.topMargin=dp(14);
         root.addView(mask,mp);
+        TextView clock = label(new java.text.SimpleDateFormat("hh:mm",Locale.getDefault()).format(new Date()));
+        clock.setTextColor(Color.WHITE); clock.setTextSize(34); clock.setTypeface(null,Typeface.BOLD); clock.setGravity(Gravity.CENTER);
+        root.addView(clock);
+        TextView date = label(new java.text.SimpleDateFormat("EEEE, dd MMMM",Locale.getDefault()).format(new Date()));
+        date.setTextColor(Color.LTGRAY); date.setGravity(Gravity.CENTER); root.addView(date);
 
         status = new TextView(this);
         status.setText("●  SYSTEM STANDBY");
@@ -111,8 +117,8 @@ public class MainActivity extends Activity {
 
         LinearLayout nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
-        Button control = button("CONTROL CENTRE");
-        Button notices = button("NOTIFICATIONS");
+        Button control = button("APP DRAWER");
+        Button notices = button("CONTROL CENTRE");
         LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0,dp(52),1);
         half.setMargins(0,dp(12),dp(5),0);
         nav.addView(control,half);
@@ -120,8 +126,8 @@ public class MainActivity extends Activity {
         half2.setMargins(dp(5),dp(12),0,0);
         nav.addView(notices,half2);
         root.addView(nav);
-        control.setOnClickListener(v -> showControlCentre());
-        notices.setOnClickListener(v -> showNotifications());
+        control.setOnClickListener(v -> showAppDrawer());
+        notices.setOnClickListener(v -> showControlCentre());
 
         Button stop = button("STOP VOICE  /  SHUT UP");
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1,dp(48));
@@ -129,12 +135,46 @@ public class MainActivity extends Activity {
         root.addView(stop,sp);
         stop.setOnClickListener(v -> { if(tts!=null) tts.stop(); status.setText("SPEECH STOPPED"); });
         TextView foot = new TextView(this);
-        foot.setText("HEY DOOM ALWAYS-ON WAKE WORD IS NOT ENABLED");
+        foot.setText("HOME  •  APPS  •  CONTROL  •  VOICE");
         foot.setTextColor(Color.GRAY);
         foot.setTextSize(9);
         foot.setGravity(Gravity.CENTER);
         foot.setPadding(0,dp(12),0,0);
         root.addView(foot);
+    }
+
+
+    private void showAppDrawer() {
+        pageStart("APP DRAWER", "ALL INSTALLED APPLICATIONS");
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        Intent query = new Intent(Intent.ACTION_MAIN, null);
+        query.addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> apps = getPackageManager().queryIntentActivities(query, 0);
+        Collections.sort(apps, (a,b) -> String.CASE_INSENSITIVE_ORDER.compare(a.loadLabel(getPackageManager()).toString(), b.loadLabel(getPackageManager()).toString()));
+        for (ResolveInfo app : apps) {
+            LinearLayout item = new LinearLayout(this);
+            item.setGravity(Gravity.CENTER_VERTICAL);
+            item.setPadding(dp(12),dp(10),dp(12),dp(10));
+            GradientDrawable shape = new GradientDrawable();
+            shape.setColor(Color.rgb(25,24,28)); shape.setCornerRadius(dp(12)); shape.setStroke(dp(1),Color.rgb(90,25,35)); item.setBackground(shape);
+            ImageView icon = new ImageView(this);
+            try { icon.setImageDrawable(app.loadIcon(getPackageManager())); } catch(Exception ignored) {}
+            item.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));
+            TextView name = label(app.loadLabel(getPackageManager()).toString());
+            name.setTextColor(Color.WHITE); name.setTextSize(15); name.setPadding(dp(12),0,0,0);
+            item.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+            item.setOnClickListener(v -> {
+                try { Intent launch = getPackageManager().getLaunchIntentForPackage(app.activityInfo.packageName); if (launch != null) startActivity(launch); } catch(Exception ignored) {}
+            });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2);
+            p.setMargins(0,dp(5),0,dp(5)); list.addView(item,p);
+        }
+        if (apps.isEmpty()) list.addView(label("No launchable apps were found."));
+        scroll.addView(list);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        addBack();
     }
 
     private void showControlCentre() {
