@@ -3,6 +3,8 @@
     <queries>
         <intent><action android:name="android.speech.RecognitionService"/></intent>
         <package android:name="com.google.android.youtube"/>
+        <package android:name="com.whatsapp"/>
+        <package android:name="com.instagram.android"/>
     </queries>
     <application android:theme="@style/AppTheme" android:label="DOOM AI" android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true">
@@ -11,5 +13,14 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <service
+            android:name=".DoomNotificationListener"
+            android:label="DOOM Notification Access"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
+            </intent-filter>
+        </service>
     </application>
 </manifest>
