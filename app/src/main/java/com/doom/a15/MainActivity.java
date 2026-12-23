@@ -5,46 +5,54 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.RecognitionListener;
 import android.speech.tts.TextToSpeech;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.*;
-import android.graphics.Color;
-import android.graphics.Typeface;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.media.AudioManager;
 import java.util.*;
+import org.json.*;
 
 public class MainActivity extends Activity {
     private TextToSpeech tts;
     private SpeechRecognizer recognizer;
     private TextView status, transcript;
+    private LinearLayout root, content;
+    private float savedBrightness = 0.65f;
+    private final int bg = Color.rgb(8,8,10), red = Color.rgb(235,28,48);
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
-        getWindow().setStatusBarColor(Color.rgb(8,8,8));
-        getWindow().setNavigationBarColor(Color.rgb(8,8,8));
-        buildUi();
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(bg);
+        buildHome();
         tts = new TextToSpeech(this, result -> {
             if (result == TextToSpeech.SUCCESS) {
-                tts.setSpeechRate(0.88f);
-                tts.setPitch(0.72f);
+                tts.setSpeechRate(0.86f);
+                tts.setPitch(0.66f);
+                tts.setLanguage(new Locale("en", "IN"));
                 speak("DOOM activated. All systems ready.");
             }
         });
         if (SpeechRecognizer.isRecognitionAvailable(this)) {
             recognizer = SpeechRecognizer.createSpeechRecognizer(this);
             recognizer.setRecognitionListener(new RecognitionListener() {
-                public void onReadyForSpeech(Bundle p) { status.setText("LISTENING"); }
+                public void onReadyForSpeech(Bundle p) { if(status!=null) status.setText("LISTENING"); }
                 public void onBeginningOfSpeech() {}
                 public void onRmsChanged(float r) {}
                 public void onBufferReceived(byte[] b) {}
-                public void onEndOfSpeech() { status.setText("PROCESSING"); }
-                public void onError(int e) { status.setText("STANDBY"); }
+                public void onEndOfSpeech() { if(status!=null) status.setText("PROCESSING"); }
+                public void onError(int e) { if(status!=null) status.setText("STANDBY"); }
                 public void onResults(Bundle b) {
-                    ArrayList<String> matches=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    if(matches!=null && !matches.isEmpty()) handleCommand(matches.get(0));
-                    status.setText("STANDBY");
+                    ArrayList<String> m=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if(m!=null && !m.isEmpty()) handleCommand(m.get(0));
+                    if(status!=null) status.setText("STANDBY");
                 }
                 public void onPartialResults(Bundle b) {}
                 public void onEvent(int t, Bundle p) {}
@@ -54,128 +62,233 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7);
     }
 
-    private void buildUi() {
-        LinearLayout root = new LinearLayout(this);
+    private void buildHome() {
+        root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(28,48,28,28);
-        root.setBackgroundColor(Color.rgb(8,8,8));
+        root.setBackgroundColor(bg);
+        root.setPadding(dp(20),dp(24),dp(20),dp(18));
         setContentView(root);
 
         TextView title = new TextView(this);
         title.setText("DOOM");
-        title.setTextColor(Color.rgb(255,35,55));
-        title.setTextSize(42);
+        title.setTextColor(red);
+        title.setTextSize(36);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("A15 EDITION  //  AI SYSTEM");
+        sub.setText("A15 EDITION   //   TACTICAL INTERFACE");
         sub.setTextColor(Color.LTGRAY);
-        sub.setTextSize(12);
+        sub.setTextSize(10);
+        sub.setLetterSpacing(0.16f);
         sub.setGravity(Gravity.CENTER);
         root.addView(sub);
 
-        TextView orb = new TextView(this);
-        orb.setText("◉");
-        orb.setTextColor(Color.rgb(255,35,55));
-        orb.setTextSize(100);
-        orb.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(-1,0,1);
-        root.addView(orb, op);
+        DoomMask mask = new DoomMask(this);
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1,dp(245));
+        mp.topMargin=dp(14);
+        root.addView(mask,mp);
 
         status = new TextView(this);
-        status.setText("STANDBY");
-        status.setTextColor(Color.rgb(255,70,80));
-        status.setTextSize(16);
+        status.setText("●  SYSTEM STANDBY");
+        status.setTextColor(Color.rgb(255,75,85));
+        status.setTextSize(13);
         status.setGravity(Gravity.CENTER);
+        status.setPadding(0,dp(10),0,dp(4));
         root.addView(status);
 
         transcript = new TextView(this);
-        transcript.setText("Tap LISTEN and say a command.");
+        transcript.setText("Awaiting command...");
         transcript.setTextColor(Color.WHITE);
+        transcript.setTextSize(13);
         transcript.setGravity(Gravity.CENTER);
-        transcript.setPadding(8,22,8,22);
+        transcript.setPadding(dp(8),dp(8),dp(8),dp(12));
         root.addView(transcript);
 
-        Button listen = button("LISTEN");
+        Button listen = button("◉   ACTIVATE VOICE");
         listen.setOnClickListener(v -> startListening());
-        root.addView(listen, new LinearLayout.LayoutParams(-1,58));
+        root.addView(listen, new LinearLayout.LayoutParams(-1,dp(54)));
 
-        Button stop = button("SHUT UP  /  STOP SPEECH");
-        stop.setOnClickListener(v -> { if(tts!=null) tts.stop(); status.setText("SPEECH STOPPED"); });
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1,58);
-        sp.topMargin=12;
+        LinearLayout nav = new LinearLayout(this);
+        nav.setOrientation(LinearLayout.HORIZONTAL);
+        Button control = button("CONTROL CENTRE");
+        Button notices = button("NOTIFICATIONS");
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0,dp(52),1);
+        half.setMargins(0,dp(12),dp(5),0);
+        nav.addView(control,half);
+        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0,dp(52),1);
+        half2.setMargins(dp(5),dp(12),0,0);
+        nav.addView(notices,half2);
+        root.addView(nav);
+        control.setOnClickListener(v -> showControlCentre());
+        notices.setOnClickListener(v -> showNotifications());
+
+        Button stop = button("STOP VOICE  /  SHUT UP");
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1,dp(48));
+        sp.topMargin=dp(9);
         root.addView(stop,sp);
-
-        TextView note = new TextView(this);
-        note.setText("Android speech service required. Always-on Hey DOOM is not included in this prototype.");
-        note.setTextColor(Color.GRAY);
-        note.setTextSize(11);
-        note.setGravity(Gravity.CENTER);
-        note.setPadding(0,22,0,0);
-        root.addView(note);
+        stop.setOnClickListener(v -> { if(tts!=null) tts.stop(); status.setText("SPEECH STOPPED"); });
+        TextView foot = new TextView(this);
+        foot.setText("HEY DOOM ALWAYS-ON WAKE WORD IS NOT ENABLED");
+        foot.setTextColor(Color.GRAY);
+        foot.setTextSize(9);
+        foot.setGravity(Gravity.CENTER);
+        foot.setPadding(0,dp(12),0,0);
+        root.addView(foot);
     }
 
+    private void showControlCentre() {
+        pageStart("CONTROL CENTRE", "QUICK SYSTEM SHORTCUTS");
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        addTileRow(grid, "WI-FI / INTERNET", "Open connectivity settings", () -> openSettings(Settings.ACTION_WIFI_SETTINGS));
+        addTileRow(grid, "BLUETOOTH", "Manage paired devices", () -> openSettings(Settings.ACTION_BLUETOOTH_SETTINGS));
+        addTileRow(grid, "AIRPLANE MODE", "Open network settings", () -> openSettings(Settings.ACTION_WIRELESS_SETTINGS));
+        addTileRow(grid, "DISPLAY BRIGHTNESS", "Adjust DOOM screen brightness", null);
+        SeekBar bright = new SeekBar(this);
+        bright.setMax(100); bright.setProgress((int)(savedBrightness*100));
+        bright.setProgressTintList(android.content.res.ColorStateList.valueOf(red));
+        bright.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar s,int p,boolean u) {
+                savedBrightness=Math.max(0.05f,p/100f);
+                android.view.WindowManager.LayoutParams lp=getWindow().getAttributes();
+                lp.screenBrightness=savedBrightness; getWindow().setAttributes(lp);
+            }
+            public void onStartTrackingTouch(SeekBar s) {}
+            public void onStopTrackingTouch(SeekBar s) {}
+        });
+        grid.addView(bright);
+        addTileRow(grid, "MEDIA VOLUME", "Adjust phone media volume", null);
+        SeekBar volume = new SeekBar(this);
+        AudioManager am=(AudioManager)getSystemService(AUDIO_SERVICE);
+        volume.setMax(am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        volume.setProgress(am.getStreamVolume(AudioManager.STREAM_MUSIC));
+        volume.setProgressTintList(android.content.res.ColorStateList.valueOf(red));
+        volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar s,int p,boolean u) { if(u) am.setStreamVolume(AudioManager.STREAM_MUSIC,p,0); }
+            public void onStartTrackingTouch(SeekBar s) {}
+            public void onStopTrackingTouch(SeekBar s) {}
+        });
+        grid.addView(volume);
+        ScrollView scroll=new ScrollView(this); scroll.addView(grid);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        addBack();
+        note("Android restricts apps from silently toggling some system radios. These tiles open the official settings screens.");
+    }
+
+    private void showNotifications() {
+        pageStart("NOTIFICATION FEED", "ON-DEVICE • PRIVATE");
+        Button access=button("ENABLE NOTIFICATION ACCESS");
+        access.setOnClickListener(v -> openSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+        root.addView(access,new LinearLayout.LayoutParams(-1,dp(52)));
+        TextView hint=label("Allow “DOOM AI” in Android Notification access settings. Then return here.");
+        root.addView(hint);
+        LinearLayout list=new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL);
+        try {
+            String raw=getSharedPreferences("doom_notifications",MODE_PRIVATE).getString("items","[]");
+            JSONArray arr=new JSONArray(raw);
+            if(arr.length()==0) list.addView(label("NO NOTIFICATIONS YET"));
+            for(int i=arr.length()-1;i>=0;i--) {
+                JSONObject o=arr.getJSONObject(i);
+                LinearLayout card=new LinearLayout(this);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(dp(14),dp(12),dp(14),dp(12));
+                GradientDrawable shape=new GradientDrawable(); shape.setColor(Color.rgb(25,24,28)); shape.setCornerRadius(dp(12)); shape.setStroke(dp(1),Color.rgb(90,25,35));
+                card.setBackground(shape);
+                TextView app=label(o.optString("app","APP")+"   •   "+o.optString("time",""));
+                app.setTextColor(red); card.addView(app);
+                TextView title=label(o.optString("title","Notification")); title.setTextColor(Color.WHITE); title.setTextSize(15); title.setTypeface(null,Typeface.BOLD); card.addView(title);
+                TextView body=label(o.optString("text","")); body.setTextColor(Color.LTGRAY); card.addView(body);
+                LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.topMargin=dp(8); list.addView(card,cp);
+            }
+        } catch(Exception e) { list.addView(label("Could not read notification feed.")); }
+        ScrollView scroll=new ScrollView(this); scroll.addView(list);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        addBack();
+        note("DOOM displays notification text locally. It does not send notifications to a server.");
+    }
+
+    private void pageStart(String heading,String subheading) {
+        root.removeAllViews();
+        TextView h=label("DOOM  /  "+heading); h.setTextColor(red); h.setTextSize(23); h.setTypeface(null,Typeface.BOLD); h.setGravity(Gravity.CENTER);
+        root.addView(h);
+        TextView s=label(subheading); s.setGravity(Gravity.CENTER); root.addView(s);
+    }
+    private void addBack() {
+        Button b=button("←  BACK TO DOOM");
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(50)); p.topMargin=dp(10); root.addView(b,p);
+        b.setOnClickListener(v -> buildHome());
+    }
+    private void addTileRow(LinearLayout parent,String title,String sub,Runnable action) {
+        LinearLayout tile=new LinearLayout(this); tile.setOrientation(LinearLayout.VERTICAL); tile.setPadding(dp(14),dp(10),dp(14),dp(10));
+        GradientDrawable d=new GradientDrawable(); d.setColor(Color.rgb(25,24,28)); d.setCornerRadius(dp(13)); d.setStroke(dp(1),Color.rgb(90,25,35)); tile.setBackground(d);
+        TextView a=label(title); a.setTextColor(Color.WHITE); a.setTypeface(null,Typeface.BOLD); tile.addView(a);
+        TextView b=label(sub); b.setTextColor(Color.LTGRAY); tile.addView(b);
+        if(action!=null) tile.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(9); parent.addView(tile,p);
+    }
+    private void note(String s) { TextView t=label(s); t.setTextColor(Color.GRAY); t.setTextSize(10); root.addView(t); }
+    private TextView label(String s) { TextView t=new TextView(this); t.setText(s); t.setTextColor(Color.LTGRAY); t.setTextSize(12); t.setPadding(dp(4),dp(5),dp(4),dp(5)); return t; }
+    private int dp(int v) { return (int)(v*getResources().getDisplayMetrics().density+0.5f); }
     private Button button(String text) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setTextColor(Color.WHITE);
-        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(135,12,25)));
-        return b;
+        Button b=new Button(this); b.setText(text); b.setTextColor(Color.WHITE); b.setTextSize(12);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(125,12,28))); return b;
     }
+    private void openSettings(String action) { try { startActivity(new Intent(action)); } catch(Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); } }
 
     private void startListening() {
-        if (recognizer == null) { status.setText("Speech recognition unavailable"); return; }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},7); return;
-        }
-        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
-        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN");
-        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-        try { recognizer.startListening(i); }
-        catch(Exception e) { status.setText("Could not start listening"); }
+        if(recognizer==null) { status.setText("SPEECH RECOGNITION UNAVAILABLE"); return; }
+        if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},7); return; }
+        Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"hi-IN"); i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,"hi-IN");
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);
+        try { recognizer.startListening(i); } catch(Exception e) { status.setText("COULD NOT START LISTENING"); }
     }
-
     private void handleCommand(String raw) {
-        String s=raw.toLowerCase(Locale.ROOT);
-        transcript.setText("YOU: " + raw);
-        if (s.contains("shut up") || s.contains("stop speaking") || s.contains("चुप")) {
-            if(tts!=null) tts.stop();
-            status.setText("SPEECH STOPPED");
-            return;
-        }
-        if (s.contains("youtube")) {
-            launch("com.google.android.youtube", "Opening YouTube.");
-        } else if (s.contains("whatsapp")) {
-            launch("com.whatsapp", "Opening WhatsApp.");
-        } else if (s.contains("instagram")) {
-            launch("com.instagram.android", "Opening Instagram.");
-        } else if (s.contains("time") || s.contains("समय")) {
-            String time = new java.text.SimpleDateFormat("hh:mm a", Locale.getDefault()).format(new Date());
-            speak("The time is " + time);
-        } else if (s.contains("date") || s.contains("तारीख")) {
-            String date = new java.text.SimpleDateFormat("dd MMMM yyyy", Locale.getDefault()).format(new Date());
-            speak("Today is " + date);
-        } else {
-            speak("I heard you say " + raw + ". This command is not configured yet.");
-        }
+        String s=raw.toLowerCase(Locale.ROOT); transcript.setText("YOU: "+raw);
+        if(s.contains("shut up")||s.contains("stop speaking")||s.contains("चुप")) { if(tts!=null) tts.stop(); status.setText("SPEECH STOPPED"); return; }
+        if(s.contains("youtube")) launch("com.google.android.youtube","Opening YouTube.");
+        else if(s.contains("whatsapp")) launch("com.whatsapp","Opening WhatsApp.");
+        else if(s.contains("instagram")) launch("com.instagram.android","Opening Instagram.");
+        else if(s.contains("control centre")||s.contains("control center")) showControlCentre();
+        else if(s.contains("notification")) showNotifications();
+        else if(s.contains("time")||s.contains("समय")) speak("The time is "+new java.text.SimpleDateFormat("hh:mm a",Locale.getDefault()).format(new Date()));
+        else if(s.contains("date")||s.contains("तारीख")) speak("Today is "+new java.text.SimpleDateFormat("dd MMMM yyyy",Locale.getDefault()).format(new Date()));
+        else speak("I heard you say "+raw+". This command is not configured yet.");
     }
-
-    private void launch(String pkg, String message) {
-        speak(message);
-        Intent i=getPackageManager().getLaunchIntentForPackage(pkg);
-        if(i!=null) startActivity(i); else speak("That app is not installed.");
-    }
+    private void launch(String pkg,String message) { speak(message); Intent i=getPackageManager().getLaunchIntentForPackage(pkg); if(i!=null) startActivity(i); else speak("That app is not installed."); }
     private void speak(String text) {
-        if(tts!=null) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "DOOM_UTTERANCE");
+        if(tts==null) return;
+        boolean hindi=text.matches("(?s).*[ऀ-ॿ].*");
+        tts.setLanguage(hindi?new Locale("hi","IN"):new Locale("en","IN"));
+        tts.setPitch(0.66f); tts.setSpeechRate(0.86f);
+        tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,"DOOM_UTTERANCE");
     }
     @Override protected void onDestroy() {
         if(recognizer!=null) recognizer.destroy();
         if(tts!=null) { tts.stop(); tts.shutdown(); }
         super.onDestroy();
+    }
+
+    private class DoomMask extends View {
+        private final Paint p=new Paint(3);
+        DoomMask(android.content.Context c) { super(c); }
+        protected void onDraw(Canvas c) {
+            super.onDraw(c); float w=getWidth(), h=getHeight(); c.save(); c.translate(w/2f,h/2f);
+            p.setShader(new RadialGradient(0,0,w*.48f,new int[]{Color.rgb(75,12,24),Color.rgb(18,12,17),bg},null,Shader.TileMode.CLAMP));
+            c.drawCircle(0,0,w*.43f,p); p.setShader(null);
+            Path helmet=new Path(); helmet.moveTo(-w*.30f,-h*.22f); helmet.lineTo(-w*.22f,-h*.39f); helmet.lineTo(0,-h*.46f); helmet.lineTo(w*.22f,-h*.39f); helmet.lineTo(w*.30f,-h*.22f); helmet.lineTo(w*.25f,h*.25f); helmet.lineTo(0,h*.43f); helmet.lineTo(-w*.25f,h*.25f); helmet.close();
+            p.setColor(Color.rgb(34,35,40)); p.setStyle(Paint.Style.FILL); c.drawPath(helmet,p);
+            p.setColor(red); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(3)); c.drawPath(helmet,p); p.setStyle(Paint.Style.FILL);
+            Path visor=new Path(); visor.moveTo(-w*.24f,-h*.17f); visor.lineTo(-w*.13f,-h*.27f); visor.lineTo(w*.13f,-h*.27f); visor.lineTo(w*.24f,-h*.17f); visor.lineTo(w*.12f,-h*.04f); visor.lineTo(-w*.12f,-h*.04f); visor.close();
+            p.setShader(new LinearGradient(-w*.2f,0,w*.2f,0,new int[]{Color.rgb(120,8,22),Color.rgb(255,50,65),Color.rgb(120,8,22)},null,Shader.TileMode.CLAMP)); c.drawPath(visor,p); p.setShader(null);
+            p.setColor(Color.rgb(180,185,195)); Path nose=new Path(); nose.moveTo(0,-h*.02f); nose.lineTo(-w*.07f,h*.18f); nose.lineTo(0,h*.22f); nose.lineTo(w*.07f,h*.18f); nose.close(); c.drawPath(nose,p);
+            p.setColor(Color.rgb(16,17,21)); c.drawRoundRect(-w*.15f,h*.25f,w*.15f,h*.34f,dp(5),dp(5),p);
+            p.setColor(red); c.drawRect(-w*.08f,h*.29f,w*.08f,h*.30f,p);
+            p.setColor(Color.rgb(130,130,140)); p.setStrokeWidth(dp(2)); c.drawLine(-w*.30f,-h*.1f,-w*.24f,h*.25f,p); c.drawLine(w*.30f,-h*.1f,w*.24f,h*.25f,p);
+            c.restore();
+        }
     }
 }
