@@ -17,7 +17,6 @@ import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
 import java.util.*;
-import org.json.*;
 
 public class MainActivity extends Activity {
     private TextToSpeech tts;
@@ -178,35 +177,13 @@ public class MainActivity extends Activity {
     }
 
     private void showNotifications() {
-        pageStart("NOTIFICATION FEED", "ON-DEVICE • PRIVATE");
-        Button access=button("ENABLE NOTIFICATION ACCESS");
-        access.setOnClickListener(v -> openSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
-        root.addView(access,new LinearLayout.LayoutParams(-1,dp(52)));
-        TextView hint=label("Allow “DOOM AI” in Android Notification access settings. Then return here.");
-        root.addView(hint);
-        LinearLayout list=new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL);
-        try {
-            String raw=getSharedPreferences("doom_notifications",MODE_PRIVATE).getString("items","[]");
-            JSONArray arr=new JSONArray(raw);
-            if(arr.length()==0) list.addView(label("NO NOTIFICATIONS YET"));
-            for(int i=arr.length()-1;i>=0;i--) {
-                JSONObject o=arr.getJSONObject(i);
-                LinearLayout card=new LinearLayout(this);
-                card.setOrientation(LinearLayout.VERTICAL);
-                card.setPadding(dp(14),dp(12),dp(14),dp(12));
-                GradientDrawable shape=new GradientDrawable(); shape.setColor(Color.rgb(25,24,28)); shape.setCornerRadius(dp(12)); shape.setStroke(dp(1),Color.rgb(90,25,35));
-                card.setBackground(shape);
-                TextView app=label(o.optString("app","APP")+"   •   "+o.optString("time",""));
-                app.setTextColor(red); card.addView(app);
-                TextView title=label(o.optString("title","Notification")); title.setTextColor(Color.WHITE); title.setTextSize(15); title.setTypeface(null,Typeface.BOLD); card.addView(title);
-                TextView body=label(o.optString("text","")); body.setTextColor(Color.LTGRAY); card.addView(body);
-                LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.topMargin=dp(8); list.addView(card,cp);
-            }
-        } catch(Exception e) { list.addView(label("Could not read notification feed.")); }
-        ScrollView scroll=new ScrollView(this); scroll.addView(list);
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        pageStart("NOTIFICATIONS", "PRIVACY-FIRST MODE");
+        TextView message = label("Notification reading is disabled in this build. DOOM does not request access to WhatsApp, Instagram, OTPs, or other app notifications.");
+        message.setTextColor(Color.WHITE);
+        message.setTextSize(15);
+        message.setPadding(dp(12),dp(24),dp(12),dp(24));
+        root.addView(message, new LinearLayout.LayoutParams(-1,0,1));
         addBack();
-        note("DOOM displays notification text locally. It does not send notifications to a server.");
     }
 
     private void pageStart(String heading,String subheading) {
